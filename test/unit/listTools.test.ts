@@ -242,3 +242,39 @@ test("content search never scans on an ambiguous, missing or conflicting thirdpa
     });
   }
 });
+
+const template = (id: number, extra: Record<string, unknown> = {}) => ({
+  id, title: `Hosting ${id}`, socid: "7", total_ht: "100", total_ttc: "121",
+  frequency: "1", unit_frequency: "m", date_when: 1735732800, date_last_gen: null,
+  nb_gen_done: "3", nb_gen_max: "0", auto_validate: "1", suspended: "0",
+  lines: [{ id: 1, desc: "Hosting", qty: 1, subprice: 100, tva_tx: 21, total_ht: 100, total_ttc: 121, product_type: 1 }],
+  ...extra,
+});
+const templateRoute = (existing: Record<number, unknown>) => get(/^\/invoices\/templates\/(\d+)$/, (m) =>
+  existing[Number(m[1])] ?? new StubError(404, { error: { code: 404, message: "Not Found" } }));
+
+test("list_recurring_invoices is read-only and scans template IDs until a run of unused IDs", async () => {
+  assert.equal((registered.list_recurring_invoices as any).annotations.readOnlyHint, true);
+  await withDolibarr([templateRoute({ 1: template(1), 3: template(3, { suspended: "1" }), 12: template(12) }), names], async (requests) => {
+    const result = await call("list_recurring_invoices");
+    assert.deepEqual(result.recurring_invoices.map((t: any) => t.id), [1, 3, 12]);
+    assert.deepEqual(result.recurring_invoices[0].frequency, { every: 1, unit: "month" });
+    assert.equal(result.recurring_invoices[0].client_name, "Example Company");
+    assert.equal(result.recurring_invoices[0].invoices_generated, 3);
+    assert.equal(result.recurring_invoices[0].max_invoices, undefined);
+    assert.equal(result.recurring_invoices[0].lines, undefined);
+    assert.equal(result.recurring_invoices[1].active, false);
+    assert.equal(result.recurring_invoices[0].next_invoice_date, "2025-01-01");
+    assert.equal(requests.filter((r) => r.path.startsWith("/invoices/templates/")).length, 40);
+  });
+});
+
+test("list_recurring_invoices filters by customer and activity, and returns lines for one template", async () => {
+  await withDolibarr([templateRoute({ 1: template(1), 2: template(2, { socid: "8", suspended: "1" }) }), names, get(/^\/thirdparties\/8$/, { id: 8, name: "Other Company", client: 1 })], async () => {
+    assert.deepEqual((await call("list_recurring_invoices", { thirdparty_id: 8 })).recurring_invoices.map((t: any) => t.id), [2]);
+    assert.deepEqual((await call("list_recurring_invoices", { active_only: true })).recurring_invoices.map((t: any) => t.id), [1]);
+    const one = await call("list_recurring_invoices", { template_id: 1 });
+    assert.equal(one.recurring_invoices[0].lines[0].label, "Hosting");
+    assert.equal((await call("list_recurring_invoices", { template_id: 99 })).error, "INVOICE_NOT_FOUND");
+  });
+});

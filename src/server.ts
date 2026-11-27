@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerListRecurringInvoices } from "./tools/invoices/listRecurringInvoices.js";
 import { registerListInvoices } from "./tools/invoices/listInvoices.js";
 import { registerListProposals } from "./tools/proposals/listProposals.js";
 import { registerListOrders } from "./tools/orders/listOrders.js";
@@ -66,6 +67,7 @@ import { registerUpdateThirdparty } from "./tools/thirdparties/updateThirdparty.
 // per transport session, then calls this function to attach the shared tool set.
 export function registerTools(server: McpServer): void {
   registerListInvoices(server);
+  registerListRecurringInvoices(server);
   registerListProposals(server);
   registerListOrders(server);
   registerListContracts(server);

@@ -116,6 +116,7 @@ Read tools:
 - `search_services`
 - `search_thirdparties`
 - `list_invoices`
+- `list_recurring_invoices`
 - `list_proposals`
 - `list_orders`
 - `list_contracts`
@@ -192,11 +193,16 @@ insertions or deletions can shift offsets between calls.
 | Tool | Optional filters |
 | --- | --- |
 | `list_invoices` | `thirdparty_id`, `status` (draft/validated/paid/cancelled), `date_from`, `date_to` |
+| `list_recurring_invoices` | `template_id` (one template with lines), `thirdparty_id`, `active_only`; not paginated, see note below |
 | `list_proposals` | `thirdparty_id`, `status` (draft/validated/sent/accepted/refused/billed/closed), `date_from`, `date_to` |
 | `list_orders` | `thirdparty_id`, `status` (draft/validated/shipment_in_process/delivered/cancelled), `date_from`, `date_to` |
 | `list_contracts` | `thirdparty_id`; includes contracts without an expiry date and current service summaries |
 | `list_payments` | `thirdparty_id`, `date_from`, `date_to`, `max_invoices`, `invoice_offset` |
 | `list_products` | `ref`, `label` (contained text, combined with AND), `type` (product/service); defaults to both types |
+
+`list_recurring_invoices` reads Dolibarr's recurring invoice templates. Dolibarr's API can only fetch a
+template by ID, so the tool walks IDs from 1 and stops after 20 consecutive unused IDs (hard cap: ID 500).
+It does not generate invoices.
 
 Dates must be valid `YYYY-MM-DD` values and both endpoints are inclusive. Document
 lists filter the document date; payments filter the payment date. Proposal `sent`

@@ -51,6 +51,26 @@ export interface DolibarrInvoice {
   linkedObjectsIds?: DolibarrLinkedObjectIds; // Present on GET /invoices/{id}
 }
 
+// Recurring invoice template (Dolibarr FactureRec), from GET /invoices/templates/{id}.
+export interface DolibarrInvoiceTemplate {
+  id: number;
+  title?: string;
+  socid: number;
+  total_ht?: number;
+  total_tva?: number;
+  total_ttc?: number;
+  frequency?: number | string;
+  unit_frequency?: string; // d, w, m or y
+  date_when?: number | string | null; // next generation date, Unix timestamp
+  date_last_gen?: number | string | null;
+  nb_gen_done?: number | string | null;
+  nb_gen_max?: number | string | null;
+  auto_validate?: number | string;
+  generate_pdf?: number | string;
+  suspended?: number | string;
+  lines?: DolibarrInvoiceLine[];
+}
+
 export interface DolibarrInvoiceLine {
   id: number;
   fk_product?: number;

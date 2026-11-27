@@ -4,6 +4,7 @@ import { numberOrUndefined } from "../tools/shared/normalization.js";
 import type {
   DolibarrInvoice,
   DolibarrInvoiceLine,
+  DolibarrInvoiceTemplate,
   DolibarrInvoicePayment,
 } from "../types/dolibarr.js";
 
@@ -13,6 +14,10 @@ export async function getInvoice(id: number): Promise<DolibarrInvoice> {
 
 export async function listInvoices(params: string): Promise<DolibarrInvoice[]> {
   return dolibarr.get<DolibarrInvoice[]>(`/invoices?${params}`);
+}
+
+export async function getInvoiceTemplate(id: number): Promise<DolibarrInvoiceTemplate> {
+  return dolibarr.get<DolibarrInvoiceTemplate>(`/invoices/templates/${id}`);
 }
 
 export async function createInvoice(data: {
