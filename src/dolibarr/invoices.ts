@@ -1,5 +1,6 @@
 import { dolibarr } from "./client.js";
 import { config } from "../config.js";
+import { isDolibarrNotFoundError } from "./errors.js";
 import { numberOrUndefined } from "../tools/shared/normalization.js";
 import type {
   DolibarrInvoice,
@@ -139,4 +140,31 @@ export async function setInvoiceDraft(
 
 export async function deleteInvoice(id: number): Promise<void> {
   await dolibarr.delete<void>(`/invoices/${id}`);
+}
+
+// Dolibarr's REST API only reads a template by ID (GET /invoices/templates/{id}); it has no
+// list route. Listing walks IDs in batches and stops after a run of unused IDs.
+const TEMPLATE_BATCH_SIZE = 10;
+const TEMPLATE_EMPTY_BATCHES_TO_STOP = 2;
+const TEMPLATE_MAX_ID = 500;
+
+export async function findInvoiceTemplate(id: number): Promise<DolibarrInvoiceTemplate | undefined> {
+  try {
+    return await getInvoiceTemplate(id);
+  } catch (err) {
+    if (isDolibarrNotFoundError(err)) return undefined;
+    throw err;
+  }
+}
+
+export async function scanInvoiceTemplates(): Promise<DolibarrInvoiceTemplate[]> {
+  const found: DolibarrInvoiceTemplate[] = [];
+  let emptyBatches = 0;
+  for (let start = 1; start <= TEMPLATE_MAX_ID && emptyBatches < TEMPLATE_EMPTY_BATCHES_TO_STOP; start += TEMPLATE_BATCH_SIZE) {
+    const ids = Array.from({ length: Math.min(TEMPLATE_BATCH_SIZE, TEMPLATE_MAX_ID - start + 1) }, (_, i) => start + i);
+    const batch = (await Promise.all(ids.map(findInvoiceTemplate))).filter((t): t is DolibarrInvoiceTemplate => t !== undefined);
+    emptyBatches = batch.length === 0 ? emptyBatches + 1 : 0;
+    found.push(...batch);
+  }
+  return found;
 }

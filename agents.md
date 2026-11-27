@@ -284,6 +284,7 @@ through `mergeLineUpdate`.
 - `update_thirdparty` (write)
 - `create_invoice` (write)
 - `create_credit_note` (write; credits an existing invoice, never deletes)
+- `generate_recurring_invoice`, `generate_due_recurring_invoices` (write; build invoices from recurring templates in `dolibarr/documents/recurringInvoiceService.ts`; the API cannot advance a template, so duplicates are detected through a `[recurring-template:<id>]` private-note marker; unverified against a live instance)
 - `update_invoice` (write; draft only)
 - `create_supplier_invoice` (write)
 - `update_supplier_invoice` (write; draft only)

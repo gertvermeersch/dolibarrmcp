@@ -139,6 +139,8 @@ Write tools:
 - `update_thirdparty`
 - `create_invoice`
 - `create_credit_note`
+- `generate_recurring_invoice`
+- `generate_due_recurring_invoices`
 - `update_invoice`
 - `create_supplier_invoice`
 - `update_supplier_invoice`
@@ -202,7 +204,13 @@ insertions or deletions can shift offsets between calls.
 
 `list_recurring_invoices` reads Dolibarr's recurring invoice templates. Dolibarr's API can only fetch a
 template by ID, so the tool walks IDs from 1 and stops after 20 consecutive unused IDs (hard cap: ID 500).
-It does not generate invoices.
+
+`generate_recurring_invoice` creates an invoice from one template (same customer and lines).
+`generate_due_recurring_invoices` does it for every template whose next date has passed and
+defaults to `dry_run`. Dolibarr's API cannot generate from or update a template, so the template's
+next date and invoice counter do not advance. Generated invoices carry a
+`[recurring-template:<id>]` private-note marker, and both tools refuse to bill a template's next
+date twice. Use these tools or Dolibarr's recurring-invoice cron job, not both.
 
 Dates must be valid `YYYY-MM-DD` values and both endpoints are inclusive. Document
 lists filter the document date; payments filter the payment date. Proposal `sent`

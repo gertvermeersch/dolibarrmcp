@@ -1,4 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerGenerateDueRecurringInvoices } from "./tools/invoices/generateDueRecurringInvoices.js";
+import { registerGenerateRecurringInvoice } from "./tools/invoices/generateRecurringInvoice.js";
 import { registerListRecurringInvoices } from "./tools/invoices/listRecurringInvoices.js";
 import { registerListInvoices } from "./tools/invoices/listInvoices.js";
 import { registerListProposals } from "./tools/proposals/listProposals.js";
@@ -80,6 +82,8 @@ export function registerTools(server: McpServer): void {
 
   registerCreateInvoice(server);
   registerCreateCreditNote(server);
+  registerGenerateRecurringInvoice(server);
+  registerGenerateDueRecurringInvoices(server);
   registerCreateSupplierInvoice(server);
   registerUpdateInvoice(server);
   registerUpdateSupplierInvoice(server);
