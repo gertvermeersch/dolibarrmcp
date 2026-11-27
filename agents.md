@@ -271,7 +271,7 @@ through `mergeLineUpdate`.
 - `list_invoices`, `list_proposals`, `list_orders`, `list_contracts`, `list_payments`, `list_products` (read; filtered browsing and pagination)
 - `get_client_overview` (read)
 - `get_invoice_detail` (read)
-- `list_recurring_invoices` (read; recurring invoice templates via `GET /invoices/templates/{id}`; Dolibarr has no list route, so it scans IDs, and this is not verified against a live instance)
+- `list_recurring_invoices` (read; recurring invoice templates via `GET /invoices/templates`; the core API has no route to create or edit templates, verified in the Dolibarr container's `api_invoices.class.php`)
 - `get_monthly_revenue` (read)
 - `get_outstanding_receivables` (read)
 - `search_across` (read)

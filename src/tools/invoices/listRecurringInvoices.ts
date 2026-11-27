@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { findInvoiceTemplate, scanInvoiceTemplates } from "../../dolibarr/invoices.js";
+import { findInvoiceTemplate, listInvoiceTemplates } from "../../dolibarr/invoices.js";
+import { paginationSchema, thirdpartyFilterSchema, listWindow, listResponse } from "../shared/listing.js";
 import { registerJsonTool } from "../shared/registerJsonTool.js";
 import { serializeLineItem } from "../shared/serializers.js";
 import { resolveMissingThirdpartyNames } from "../shared/thirdpartyNames.js";
@@ -46,30 +47,26 @@ export function registerListRecurringInvoices(server: McpServer): void {
     pretty: true,
     inputSchema: {
       template_id: z.number().int().positive().optional().describe("Return only this template, including its lines"),
-      thirdparty_id: z.number().int().positive().optional().describe("Only templates of this customer"),
-      active_only: z.boolean().default(false).describe("Leave out suspended templates"),
+      ...thirdpartyFilterSchema,
+      status: z.enum(["active", "suspended", "draft"]).optional().describe("'draft' means a template without a recurrence set up yet"),
+      ...paginationSchema,
     },
-  }, async ({ template_id, thirdparty_id, active_only }) => {
-    let templates: DolibarrInvoiceTemplate[];
-    if (template_id !== undefined) {
-      const template = await findInvoiceTemplate(template_id);
+  }, async (args) => {
+    if (args.template_id !== undefined) {
+      const template = await findInvoiceTemplate(args.template_id);
       if (!template) {
-        return { error: "INVOICE_NOT_FOUND", message: `No recurring invoice template found with ID ${template_id}.` };
+        return { error: "INVOICE_NOT_FOUND", message: `No recurring invoice template found with ID ${args.template_id}.`, action: "Run list_recurring_invoices without template_id to see all templates." };
       }
-      templates = [template];
-    } else {
-      templates = await scanInvoiceTemplates();
+      const names = await resolveMissingThirdpartyNames([dolibarrId(template.socid)]);
+      return listResponse("recurring_invoices", [serializeInvoiceTemplate(template, names, true)], 1, 0, false);
     }
 
-    const rows = templates
-      .filter((t) => thirdparty_id === undefined || dolibarrId(t.socid) === thirdparty_id)
-      .filter((t) => !active_only || numberOrUndefined(t.suspended) !== 1);
+    const { rows, hasMore } = await listWindow(listInvoiceTemplates, {
+      withLines: "false",
+      ...(args.thirdparty_id !== undefined ? { thirdparty_ids: String(args.thirdparty_id) } : {}),
+      ...(args.status ? { status: args.status } : {}),
+    }, args.limit, args.offset);
     const names = await resolveMissingThirdpartyNames(rows.map((t) => dolibarrId(t.socid)));
-    const withLines = template_id !== undefined;
-
-    return {
-      recurring_invoices: rows.map((t) => serializeInvoiceTemplate(t, names, withLines)),
-      count: rows.length,
-    };
+    return listResponse("recurring_invoices", rows.map((t) => serializeInvoiceTemplate(t, names, false)), args.limit, args.offset, hasMore);
   });
 }

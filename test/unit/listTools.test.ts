@@ -250,14 +250,26 @@ const template = (id: number, extra: Record<string, unknown> = {}) => ({
   lines: [{ id: 1, desc: "Hosting", qty: 1, subprice: 100, tva_tx: 21, total_ht: 100, total_ttc: 121, product_type: 1 }],
   ...extra,
 });
-const templateRoute = (existing: Record<number, unknown>) => get(/^\/invoices\/templates\/(\d+)$/, (m) =>
+const templateList = (existing: Record<number, unknown>, assertParams?: (params: URLSearchParams) => void) =>
+  get(/^\/invoices\/templates$/, (_m, r) => {
+    assertParams?.(r.params);
+    const rows = Object.values(existing);
+    if (rows.length === 0) return new StubError(404, { error: { code: 404, message: "Not Found" } });
+    const start = Number(r.params.get("page")) * Number(r.params.get("limit"));
+    return rows.slice(start, start + Number(r.params.get("limit")));
+  });
+const templateById = (existing: Record<number, unknown>) => get(/^\/invoices\/templates\/(\d+)$/, (m) =>
   existing[Number(m[1])] ?? new StubError(404, { error: { code: 404, message: "Not Found" } }));
 
-test("list_recurring_invoices is read-only and scans template IDs until a run of unused IDs", async () => {
+test("list_recurring_invoices is read-only and lists templates with server-side filters", async () => {
   assert.equal((registered.list_recurring_invoices as any).annotations.readOnlyHint, true);
-  await withDolibarr([templateRoute({ 1: template(1), 3: template(3, { suspended: "1" }), 12: template(12) }), names], async (requests) => {
-    const result = await call("list_recurring_invoices");
-    assert.deepEqual(result.recurring_invoices.map((t: any) => t.id), [1, 3, 12]);
+  await withDolibarr([templateList({ 1: template(1), 3: template(3, { suspended: "1" }) }, (p) => {
+    assert.equal(p.get("thirdparty_ids"), "7");
+    assert.equal(p.get("status"), "active");
+    assert.equal(p.get("withLines"), "false");
+  }), names], async () => {
+    const result = await call("list_recurring_invoices", { thirdparty_id: 7, status: "active" });
+    assert.deepEqual(result.recurring_invoices.map((t: any) => t.id), [1, 3]);
     assert.deepEqual(result.recurring_invoices[0].frequency, { every: 1, unit: "month" });
     assert.equal(result.recurring_invoices[0].client_name, "Example Company");
     assert.equal(result.recurring_invoices[0].invoices_generated, 3);
@@ -265,14 +277,20 @@ test("list_recurring_invoices is read-only and scans template IDs until a run of
     assert.equal(result.recurring_invoices[0].lines, undefined);
     assert.equal(result.recurring_invoices[1].active, false);
     assert.equal(result.recurring_invoices[0].next_invoice_date, "2025-01-01");
-    assert.equal(requests.filter((r) => r.path.startsWith("/invoices/templates/")).length, 40);
+    assert.equal(result.has_more, false);
   });
 });
 
-test("list_recurring_invoices filters by customer and activity, and returns lines for one template", async () => {
-  await withDolibarr([templateRoute({ 1: template(1), 2: template(2, { socid: "8", suspended: "1" }) }), names, get(/^\/thirdparties\/8$/, { id: 8, name: "Other Company", client: 1 })], async () => {
-    assert.deepEqual((await call("list_recurring_invoices", { thirdparty_id: 8 })).recurring_invoices.map((t: any) => t.id), [2]);
-    assert.deepEqual((await call("list_recurring_invoices", { active_only: true })).recurring_invoices.map((t: any) => t.id), [1]);
+test("list_recurring_invoices returns an empty list when Dolibarr answers 404", async () => {
+  await withDolibarr([templateList({})], async () => {
+    const result = await call("list_recurring_invoices");
+    assert.deepEqual(result.recurring_invoices, []);
+    assert.equal(result.count, 0);
+  });
+});
+
+test("list_recurring_invoices returns lines for one template and an error for an unknown one", async () => {
+  await withDolibarr([templateById({ 1: template(1) }), names], async () => {
     const one = await call("list_recurring_invoices", { template_id: 1 });
     assert.equal(one.recurring_invoices[0].lines[0].label, "Hosting");
     assert.equal((await call("list_recurring_invoices", { template_id: 99 })).error, "INVOICE_NOT_FOUND");

@@ -142,11 +142,9 @@ export async function deleteInvoice(id: number): Promise<void> {
   await dolibarr.delete<void>(`/invoices/${id}`);
 }
 
-// Dolibarr's REST API only reads a template by ID (GET /invoices/templates/{id}); it has no
-// list route. Listing walks IDs in batches and stops after a run of unused IDs.
-const TEMPLATE_BATCH_SIZE = 10;
-const TEMPLATE_EMPTY_BATCHES_TO_STOP = 2;
-const TEMPLATE_MAX_ID = 500;
+export async function listInvoiceTemplates(params: string): Promise<DolibarrInvoiceTemplate[]> {
+  return dolibarr.get<DolibarrInvoiceTemplate[]>(`/invoices/templates?${params}`);
+}
 
 export async function findInvoiceTemplate(id: number): Promise<DolibarrInvoiceTemplate | undefined> {
   try {
@@ -157,14 +155,21 @@ export async function findInvoiceTemplate(id: number): Promise<DolibarrInvoiceTe
   }
 }
 
-export async function scanInvoiceTemplates(): Promise<DolibarrInvoiceTemplate[]> {
-  const found: DolibarrInvoiceTemplate[] = [];
-  let emptyBatches = 0;
-  for (let start = 1; start <= TEMPLATE_MAX_ID && emptyBatches < TEMPLATE_EMPTY_BATCHES_TO_STOP; start += TEMPLATE_BATCH_SIZE) {
-    const ids = Array.from({ length: Math.min(TEMPLATE_BATCH_SIZE, TEMPLATE_MAX_ID - start + 1) }, (_, i) => start + i);
-    const batch = (await Promise.all(ids.map(findInvoiceTemplate))).filter((t): t is DolibarrInvoiceTemplate => t !== undefined);
-    emptyBatches = batch.length === 0 ? emptyBatches + 1 : 0;
-    found.push(...batch);
+// Every template, oldest first, including lines. Dolibarr answers 404 for an empty page.
+export async function listAllInvoiceTemplates(): Promise<DolibarrInvoiceTemplate[]> {
+  const pageSize = 100;
+  const all: DolibarrInvoiceTemplate[] = [];
+  for (let page = 0; ; page++) {
+    let batch: DolibarrInvoiceTemplate[];
+    try {
+      batch = await listInvoiceTemplates(new URLSearchParams({
+        sortfield: "t.rowid", sortorder: "ASC", limit: String(pageSize), page: String(page),
+      }).toString());
+    } catch (err) {
+      if (!isDolibarrNotFoundError(err)) throw err;
+      batch = [];
+    }
+    all.push(...batch);
+    if (batch.length < pageSize) return all;
   }
-  return found;
 }

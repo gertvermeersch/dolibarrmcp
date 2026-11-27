@@ -32,8 +32,14 @@ const template = (id: number, extra: Record<string, unknown> = {}) => ({
   ],
   ...extra,
 });
-const templates = (existing: Record<number, unknown>): StubRoute => get(/^\/invoices\/templates\/(\d+)$/, (m) =>
-  existing[Number(m[1])] ?? new StubError(404, { error: { code: 404, message: "Not Found" } }));
+const templates = (existing: Record<number, unknown>): StubRoute => (request) =>
+  get(/^\/invoices\/templates\/(\d+)$/, (m) =>
+    existing[Number(m[1])] ?? new StubError(404, { error: { code: 404, message: "Not Found" } }))(request)
+  ?? get(/^\/invoices\/templates$/, (_m, r) => {
+    const rows = Object.values(existing);
+    const start = Number(r.params.get("page")) * Number(r.params.get("limit"));
+    return rows.length ? rows.slice(start, start + Number(r.params.get("limit"))) : new StubError(404, { error: { code: 404, message: "Not Found" } });
+  })(request);
 const noPrior: StubRoute = get(/^\/invoices$/, (_m, r) => {
   assert.match(r.params.get("sqlfilters") ?? "", /note_private:like:'%\[recurring-template:\d+\]%'/);
   return new StubError(404, { error: { code: 404, message: "Not Found" } });

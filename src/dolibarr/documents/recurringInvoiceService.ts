@@ -1,5 +1,5 @@
 import {
-  addInvoiceLine, createInvoice, findInvoiceTemplate, listInvoices, scanInvoiceTemplates, validateInvoice,
+  addInvoiceLine, createInvoice, findInvoiceTemplate, listInvoices, listAllInvoiceTemplates, validateInvoice,
 } from "../invoices.js";
 import { dolibarrQueryString, dolibarrStringLiteral } from "../sqlFilters.js";
 import { isDolibarrNotFoundError } from "../errors.js";
@@ -160,7 +160,7 @@ export class RecurringInvoiceService {
   /** Generate (or, with dryRun, preview) an invoice for every template that is due. */
   async generateDue(options: { today?: string; validate: boolean; dryRun: boolean; thirdpartyId?: number }): Promise<DueRunItem[]> {
     const today = options.today ?? todayIso();
-    const templates = (await scanInvoiceTemplates())
+    const templates = (await listAllInvoiceTemplates())
       .filter((t) => options.thirdpartyId === undefined || Number(t.socid) === options.thirdpartyId);
     const items: DueRunItem[] = [];
 

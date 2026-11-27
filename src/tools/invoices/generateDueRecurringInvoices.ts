@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { RecurringInvoiceService } from "../../dolibarr/documents/recurringInvoiceService.js";
+import { dolibarrId } from "../shared/normalization.js";
 import { registerJsonTool } from "../shared/registerJsonTool.js";
 
 const service = new RecurringInvoiceService();
@@ -18,7 +19,7 @@ export function registerGenerateDueRecurringInvoices(server: McpServer): void {
   }, async ({ dry_run, validate, thirdparty_id }) => {
     const items = await service.generateDue({ dryRun: dry_run, validate, thirdpartyId: thirdparty_id });
     const results = items.map((i) => ({
-      template_id: i.templateId, title: i.title, thirdparty_id: i.thirdpartyId, next_invoice_date: i.dueDate,
+      template_id: dolibarrId(i.templateId), title: i.title, thirdparty_id: dolibarrId(i.thirdpartyId), next_invoice_date: i.dueDate,
       outcome: i.outcome, ...(i.invoiceId ? { invoice_id: i.invoiceId } : {}), ...(i.message ? { message: i.message } : {}),
     }));
     const count = (o: string) => items.filter((i) => i.outcome === o).length;
