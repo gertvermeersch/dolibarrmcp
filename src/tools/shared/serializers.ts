@@ -24,6 +24,7 @@ type SupplierInvoiceSearchFields = {
   ref_supplier?: unknown;
   refSupplier?: unknown;
   supplier_ref?: unknown;
+  date_echeance?: unknown;
 };
 
 type SupplierInvoiceLineFields = {
@@ -179,7 +180,7 @@ export function serializeSupplierInvoiceSearchSummary(
     supplier_name: supplierNames.get(dolibarrId(invoice.socid)),
     status,
     date: isoDateFromTimestamp(invoice.date),
-    due_date: isoDateFromTimestamp(invoice.date_lim_reglement),
+    due_date: isoDateFromTimestamp(supplierInvoice.date_echeance) ?? isoDateFromTimestamp(invoice.date_lim_reglement),
     total_excluding_tax: money(invoice.total_ht),
     total_including_tax: money(invoice.total_ttc),
   });

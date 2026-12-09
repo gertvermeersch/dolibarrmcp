@@ -110,7 +110,7 @@ export class CreditNoteService {
       return {
         error: "INVOICE_NOT_FOUND",
         message: `No client invoice found for '${input.invoice}'.`,
-        action: "Run list_invoices to find the invoice ref or ID.",
+        action: "Run list_client_invoices to find the invoice ref or ID.",
       };
     }
 

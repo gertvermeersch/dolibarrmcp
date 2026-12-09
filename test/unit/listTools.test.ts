@@ -28,8 +28,8 @@ const invoice = (id: number) => ({
   total_ht: "100", total_ttc: "121", date_lim_reglement: 1738324800,
 });
 
-test("all six list tools are registered as read-only", () => {
-  for (const name of ["list_invoices", "list_proposals", "list_orders", "list_contracts", "list_payments", "list_products"]) {
+test("list tools are registered as read-only", () => {
+  for (const name of ["list_client_invoices", "list_supplier_invoices", "list_invoices", "list_proposals", "list_orders", "list_contracts", "list_payments", "list_products"]) {
     assert.ok(registered[name]);
     assert.equal((registered[name] as any).annotations.readOnlyHint, true);
   }
@@ -42,13 +42,40 @@ test("invoice filters apply server-side and return normalized customer summaries
     assert.equal(r.params.get("sortorder"), "DESC");
     return [invoice(9)];
   }), names], async () => {
-    const result = await call("list_invoices", { thirdparty_id: 7, status: "validated", date_from: "2025-01-01", date_to: "2025-01-31" });
+    const args = { thirdparty_id: 7, status: "validated", date_from: "2025-01-01", date_to: "2025-01-31" };
+    const result = await call("list_client_invoices", args);
+    assert.deepEqual(await call("list_invoices", args), result);
     assert.equal(result.invoices[0].id, 9);
     assert.equal(result.invoices[0].thirdparty_id, 7);
     assert.equal(result.invoices[0].client_name, "Example Company");
     assert.equal(result.invoices[0].total_including_tax, 121);
     assert.equal(result.has_more, false);
     assert.equal(result.next_offset, null);
+  });
+});
+
+test("supplier invoice browse filters purchase invoices and returns supplier references and due dates", async () => {
+  const supplier = { id: 8, name: "Example Supplier", client: 0, supplier: 1 };
+  const supplierInvoice = {
+    ...invoice(9), ref: "SI-9", ref_supplier: "SUP-42", socid: "8", date_lim_reglement: undefined,
+    date_echeance: 1738324800,
+  };
+  await withDolibarr([get(/^\/supplierinvoices$/, (_m, r) => {
+    assert.equal(r.params.get("thirdparty_ids"), "8");
+    assert.equal(r.params.get("sqlfilters"), "(t.datef:>=:'2025-01-01') AND (t.datef:<=:'2025-01-31') AND (t.fk_statut:=:1)");
+    assert.equal(r.params.get("sortorder"), "DESC");
+    return [supplierInvoice, { ...supplierInvoice, id: 8 }];
+  }), get(/^\/thirdparties\/8$/, supplier)], async () => {
+    const result = await call("list_supplier_invoices", {
+      thirdparty_id: 8, status: "validated", date_from: "2025-01-01", date_to: "2025-01-31", limit: 1,
+    });
+    assert.deepEqual(result.supplier_invoices, [{
+      id: 9, ref: "SI-9", supplier_ref: "SUP-42", supplier_name: "Example Supplier", thirdparty_id: 8,
+      status: "validated", date: "2025-01-01", due_date: "2025-01-31",
+      total_excluding_tax: 100, total_including_tax: 121,
+    }]);
+    assert.equal(result.has_more, true);
+    assert.equal(result.next_offset, 1);
   });
 });
 
@@ -194,12 +221,12 @@ test("payment lookup failures surface instead of returning a partial audit as co
   });
 });
 
-for (const tool of ["list_invoices", "list_proposals", "list_orders", "list_contracts", "list_products", "list_payments"]) {
+for (const tool of ["list_client_invoices", "list_supplier_invoices", "list_proposals", "list_orders", "list_contracts", "list_products", "list_payments"]) {
   test(`${tool} returns empty on 404 and surfaces permission errors`, async () => {
-    await withDolibarr([get(/^\/(invoices|proposals|orders|contracts|products)$/, new StubError(404))], async () => {
+    await withDolibarr([get(/^\/(invoices|supplierinvoices|proposals|orders|contracts|products)$/, new StubError(404))], async () => {
       assert.equal((await call(tool)).count, 0);
     });
-    await withDolibarr([get(/^\/(invoices|proposals|orders|contracts|products)$/, new StubError(403))], async () => {
+    await withDolibarr([get(/^\/(invoices|supplierinvoices|proposals|orders|contracts|products)$/, new StubError(403))], async () => {
       assert.equal((await call(tool)).error, "DOLIBARR_MODULE_UNAVAILABLE");
     });
   });

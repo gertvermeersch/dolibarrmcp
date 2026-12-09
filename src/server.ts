@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerGenerateDueRecurringInvoices } from "./tools/invoices/generateDueRecurringInvoices.js";
 import { registerGenerateRecurringInvoice } from "./tools/invoices/generateRecurringInvoice.js";
 import { registerListRecurringInvoices } from "./tools/invoices/listRecurringInvoices.js";
-import { registerListInvoices } from "./tools/invoices/listInvoices.js";
+import { registerListClientInvoices, registerListSupplierInvoices } from "./tools/invoices/listInvoices.js";
 import { registerListProposals } from "./tools/proposals/listProposals.js";
 import { registerListOrders } from "./tools/orders/listOrders.js";
 import { registerListContracts } from "./tools/contracts/listContracts.js";
@@ -68,7 +68,8 @@ import { registerUpdateThirdparty } from "./tools/thirdparties/updateThirdparty.
 // Register every MCP tool on a server instance. index.ts creates one MCP server
 // per transport session, then calls this function to attach the shared tool set.
 export function registerTools(server: McpServer): void {
-  registerListInvoices(server);
+  registerListClientInvoices(server);
+  registerListSupplierInvoices(server);
   registerListRecurringInvoices(server);
   registerListProposals(server);
   registerListOrders(server);

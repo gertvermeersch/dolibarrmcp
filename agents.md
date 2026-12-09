@@ -268,7 +268,7 @@ through `mergeLineUpdate`.
 ## What is and isn't implemented
 
 ### Fully implemented
-- `list_invoices`, `list_proposals`, `list_orders`, `list_contracts`, `list_payments`, `list_products` (read; filtered browsing and pagination)
+- `list_client_invoices` (legacy alias `list_invoices`), `list_supplier_invoices`, `list_proposals`, `list_orders`, `list_contracts`, `list_payments`, `list_products` (read, filtered browsing and pagination)
 - `get_client_overview` (read)
 - `get_invoice_detail` (read)
 - `list_recurring_invoices` (read; recurring invoice templates via `GET /invoices/templates`; the core API has no route to create or edit templates, verified in the Dolibarr container's `api_invoices.class.php`)
